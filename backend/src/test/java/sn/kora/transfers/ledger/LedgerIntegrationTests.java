@@ -18,6 +18,9 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.AssertablePublishedEvents;
 
 import sn.kora.transfers.TestcontainersConfiguration;
+import sn.kora.transfers.events.FundsReservationFailed;
+import sn.kora.transfers.events.FundsReserved;
+import sn.kora.transfers.events.ReservationRefusal;
 import sn.kora.transfers.ledger.application.LedgerService;
 import sn.kora.transfers.ledger.application.ReservationResult;
 import sn.kora.transfers.ledger.domain.InternalAccounts;
@@ -31,7 +34,7 @@ import sn.kora.transfers.shared.TransferId;
 @Import(TestcontainersConfiguration.class)
 class LedgerIntegrationTests {
 
-  private static final AtomicInteger NEXT_ACCOUNT = new AtomicInteger(1);
+  private static final AtomicInteger NEXT_ACCOUNT = new AtomicInteger(500_001);
 
   @Autowired
   LedgerService ledger;

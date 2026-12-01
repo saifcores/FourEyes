@@ -10,7 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import sn.kora.transfers.ledger.ReservationRefusal;
+import sn.kora.transfers.events.ReservationRefusal;
 import sn.kora.transfers.shared.AccountNumber;
 import sn.kora.transfers.shared.Money;
 import sn.kora.transfers.shared.TransferId;
