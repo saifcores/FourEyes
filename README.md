@@ -101,6 +101,9 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 ├── backend/
 │   └── src/main/java/sn/kora/transfers/
 │       ├── shared/        # Money (XOF), identifiants, DomainEvent
+│       ├── events/        # contrat : événements échangés entre modules
+│       ├── platform/      # sécurité, erreurs HTTP
+│       ├── simulation/    # données de démonstration
 │       ├── transfer/      # domain/ application/ infrastructure/ web/
 │       ├── screening/
 │       ├── approval/
@@ -148,22 +151,59 @@ cd backend
 
 Les tests d'intégration démarrent PostgreSQL avec Testcontainers : Docker doit tourner.
 
-> État actuel : seuls PostgreSQL (`docker compose up -d postgres`) et le module `ledger` sont en place.
-> L'API, le back-office et le simulateur de rail arrivent avec les étapes suivantes de la feuille de route.
+> État actuel : l'API du workflow (création, contrôles, approbation, conformité) tourne, jusqu'à l'état
+> `APPROVED` avec les fonds réservés. Le règlement (`settlement`), le simulateur de rail et le back-office
+> arrivent avec les étapes suivantes de la feuille de route.
+
+Lancer l'API en local :
+
+```bash
+docker compose up -d postgres
+cd backend && ./mvnw spring-boot:run
+```
+
+Au premier démarrage, des comptes et bénéficiaires fictifs sont créés (désactivable avec
+`KORA_DEMO_DATA=false`). Tous les utilisateurs ont le mot de passe `kora` :
+
+| Utilisateur | Rôle                     | Usage                                       |
+| ----------- | ------------------------ | ------------------------------------------- |
+| `aissatou`  | `MAKER`                  | cliente, comptes `SN-KORA-000123` et `000124` |
+| `kofi`      | `MAKER`                  | client, compte `SN-KORA-000200`             |
+| `moussa`    | `CHECKER_N1`             | validation de niveau 1                      |
+| `fatou`     | `CHECKER_N1`, `CHECKER_N2` | validation de niveau 1 ou 2               |
+| `ibrahima`  | `COMPLIANCE`             | revue des alertes sanctions et fraude       |
 
 ### Exemple : soumettre un virement
 
 ```bash
-curl -X POST http://localhost:8080/api/transfers \
+# Bénéficiaires d'Aïssatou
+curl -u aissatou:kora http://localhost:8080/api/beneficiaries
+
+curl -u aissatou:kora -X POST http://localhost:8080/api/transfers \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: 7f3c2a10-0001" \
   -d '{
         "debtorAccount": "SN-KORA-000123",
-        "beneficiaryId": "BEN-0042",
+        "beneficiaryId": "<id renvoyé ci-dessus>",
         "amountXof": 150000,
         "channel": "INTERBANK"
       }'
 ```
+
+Principaux points d'entrée :
+
+| Méthode et chemin                                   | Qui                 |
+| --------------------------------------------------- | ------------------- |
+| `POST /api/transfers` (`submit: false` = brouillon) | maker               |
+| `POST /api/transfers/{id}/submit`, `/cancel`        | maker du virement   |
+| `GET /api/transfers/{id}` (avec la piste d'audit)   | maker ou personnel  |
+| `GET /api/approvals?status=PENDING`                 | checkers, conformité |
+| `POST /api/approvals/{transferId}/approve`, `/reject` | checkers          |
+| `GET /api/compliance/cases?status=IN_REVIEW`        | conformité          |
+| `POST /api/compliance/cases/{transferId}/clear`, `/reject` | conformité   |
+
+Les refus métier sont renvoyés au format `ProblemDetail` (RFC 9457) avec un champ `code` stable,
+par exemple `SELF_APPROVAL` (403) ou `ILLEGAL_TRANSITION` (409).
 
 ## Scénarios de simulation
 
@@ -199,7 +239,8 @@ docker compose run --rm load-tests
 ## Feuille de route
 
 - [x] Socle : monolithe modulaire, module `ledger`
-- [ ] Workflow : modules `transfer`, `screening`, `approval`, écrans React
+- [x] Workflow : modules `transfer`, `screening`, `approval`, API REST, scénarios 1 à 8 testés jusqu'à `APPROVED`
+- [ ] Back-office React : virements, file d'approbation, revue conformité
 - [ ] Exécution : module `settlement`, simulateur de rail, réconciliation
 - [ ] Simulation : 10 scénarios, test de charge, collecte des indicateurs
 - [ ] Restitution : rapport, tableau de bord, article de blog
