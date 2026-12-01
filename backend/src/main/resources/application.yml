@@ -1,6 +1,9 @@
 spring:
   application:
     name: kora-transfers
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kora}
     username: ${DB_USER:kora}
@@ -11,6 +14,9 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      enabled: true
   modulith:
     events:
       republish-outstanding-events-on-restart: true
@@ -20,3 +26,42 @@ management:
     web:
       exposure:
         include: health,info,modulith
+
+kora:
+  approval:
+    auto-threshold-xof: 500000
+    double-approval-threshold-xof: 5000000
+    expiration: 48h
+    expiry-check-interval: 1m
+  screening:
+    daily-limits:
+      LEVEL_1: 1000000
+      LEVEL_2: 20000000
+    new-beneficiary-grace-period: 24h
+    fresh-beneficiary-window: 1h
+    fresh-beneficiary-amount-xof: ${kora.approval.auto-threshold-xof}
+    sanctions-match-threshold: 0.92
+    business-zone: Africa/Dakar
+  demo-data:
+    enabled: ${KORA_DEMO_DATA:true}
+  users:
+    - username: aissatou
+      password: '{noop}kora'
+      display-name: Aïssatou Diop
+      roles: [MAKER]
+    - username: kofi
+      password: '{noop}kora'
+      display-name: Kofi Mensah
+      roles: [MAKER]
+    - username: moussa
+      password: '{noop}kora'
+      display-name: Moussa Sarr
+      roles: [CHECKER_N1]
+    - username: fatou
+      password: '{noop}kora'
+      display-name: Fatou Ndiaye
+      roles: [CHECKER_N1, CHECKER_N2]
+    - username: ibrahima
+      password: '{noop}kora'
+      display-name: Ibrahima Ba
+      roles: [COMPLIANCE]
