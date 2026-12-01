@@ -33,55 +33,66 @@ Le projet montre comment empêcher qu'un virement sorte sans contrôle, sans dou
 ### Machine à états
 
 ```text
-DRAFT → SUBMITTED → PENDING_APPROVAL → APPROVED → PROCESSING → SETTLED
-            │               │                          ├──────→ FAILED   (hold libéré + extourne)
-            └──→ REJECTED ←─┘                          └──────→ UNKNOWN  (résolu par réconciliation)
+DRAFT ──→ SUBMITTED ──→ PENDING_APPROVAL ──→ APPROVED ──→ PROCESSING ──→ SETTLED
+  │           │  └────────── (automatique) ──────↗              ├──────→ FAILED   (extourne transit → client)
+  │           │                 │                               └──────→ UNKNOWN  (résolu par réconciliation)
+  │           └──→ REJECTED ←───┤
+  └──────────────→ CANCELLED ←──┘
 ```
 
-Toute transition absente de ce schéma est refusée et journalisée.
+Dix états, dont quatre finaux (`SETTLED`, `FAILED`, `REJECTED`, `CANCELLED`).
+Toute transition absente du schéma est refusée et journalisée.
+La table complète des transitions est dans [`docs/state-machine.md`](docs/state-machine.md).
 
 ### Règles d'approbation
 
-| Montant / risque | Validation |
-| --- | --- |
-| < 500 000 XOF, aucun signal | Automatique |
-| 500 000 à 5 000 000 XOF, ou nouveau bénéficiaire | 1 checker (N1) |
-| ≥ 5 000 000 XOF | 2 checkers (N1 puis N2) |
-| Alerte sanctions ou fraude | Revue conformité |
+| Montant / risque                                 | Validation              |
+| ------------------------------------------------ | ----------------------- |
+| < 500 000 XOF, aucun signal                      | Automatique             |
+| 500 000 à 5 000 000 XOF, ou nouveau bénéficiaire | 1 checker (N1)          |
+| ≥ 5 000 000 XOF                                  | 2 checkers (N1 puis N2) |
+| Alerte sanctions ou fraude                       | Revue conformité        |
 
-Les seuils se règlent dans `application.yml`.
+Les seuils se règlent dans `application.yml`. Le niveau requis est le plus exigeant des critères applicables.
+Un virement soumis n'est plus modifiable : pour le corriger, on l'annule et on en crée un autre.
 
 ## Architecture
 
 Un **monolithe modulaire**, découpé en cinq contextes métier (DDD) avec Spring Modulith.
 Les modules communiquent par leur API publique ou par des événements de domaine. Le registre de publication d'événements sert d'outbox.
 
-| Module | Rôle | Agrégats |
-| --- | --- | --- |
-| `transfer` | Cycle de vie du virement, machine à états, idempotence | `Transfer` |
-| `screening` | Format, solde, plafonds, filtrage sanctions | `ScreeningCase` |
-| `approval` | Matrice d'approbation, séparation des tâches | `ApprovalRequest` |
-| `ledger` | Partie double, holds, solde disponible | `Account`, `Hold`, `JournalEntry` |
-| `settlement` | Ordres de paiement, couche anti-corruption du rail, réconciliation | `PaymentOrder` |
+| Module       | Rôle                                                               | Agrégats                          |
+| ------------ | ------------------------------------------------------------------ | --------------------------------- |
+| `transfer`   | Cycle de vie du virement, machine à états, idempotence             | `Transfer`                        |
+| `screening`  | Format, solde, plafonds, filtrage sanctions                        | `ScreeningCase`                   |
+| `approval`   | Matrice d'approbation, séparation des tâches                       | `ApprovalRequest`                 |
+| `ledger`     | Partie double, holds, solde disponible                             | `Account`, `Hold`, `JournalEntry` |
+| `settlement` | Ordres de paiement, couche anti-corruption du rail, réconciliation | `PaymentOrder`                    |
 
 Chaîne d'événements d'un virement :
 
 ```text
-TransferSubmitted → ScreeningCompleted → ApprovalDecided → TransferApproved
-  → FundsReserved → PaymentSettled | PaymentFailed | PaymentUnknown
+TransferSubmitted → ScreeningCompleted ─┬→ FundsReserved                 (ledger : hold posé)
+                                        └→ ApprovalDecided | ApprovalRequired
+  → TransferApproved (fonds réservés ET approbation finale)
+  → PaymentOrderSent (capture : client → transit)
+  → PaymentSettled | PaymentFailed | PaymentUnknown
 ```
+
+Les fonds sont réservés dès la fin des contrôles, avant toute attente de validation humaine.
+Les décisions de conception sont consignées dans [`docs/adr/`](docs/adr/README.md).
 
 Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, en dehors du monolithe.
 
 ## Stack technique
 
-| Couche | Choix |
-| --- | --- |
-| Back-end | Java 25, Spring Boot 4.2, Spring Modulith, Spring Data JPA |
-| Base de données | PostgreSQL, migrations Flyway (un schéma par module) |
-| Front-end | React 19, TypeScript, Vite, TanStack Query |
-| Tests | JUnit 5, Testcontainers, ArchUnit |
-| Exécution | Docker Compose |
+| Couche          | Choix                                                      |
+| --------------- | ---------------------------------------------------------- |
+| Back-end        | Java 25, Spring Boot 4.2, Spring Modulith, Spring Data JPA |
+| Base de données | PostgreSQL, migrations Flyway (un schéma par module)       |
+| Front-end       | React 19, TypeScript, Vite, TanStack Query                 |
+| Tests           | JUnit 5, Testcontainers, ArchUnit                          |
+| Exécution       | Docker Compose                                             |
 
 ## Structure du projet
 
@@ -121,12 +132,12 @@ cd simulation-validation-virements
 docker compose up -d
 ```
 
-| Service | URL |
-| --- | --- |
-| API | http://localhost:8080 |
+| Service               | URL                                   |
+| --------------------- | ------------------------------------- |
+| API                   | http://localhost:8080                 |
 | Documentation OpenAPI | http://localhost:8080/swagger-ui.html |
-| Back-office | http://localhost:5173 |
-| Simulateur de rail | http://localhost:8090 |
+| Back-office           | http://localhost:5173                 |
+| Simulateur de rail    | http://localhost:8090                 |
 
 ### Lancer les tests
 
@@ -134,6 +145,11 @@ docker compose up -d
 cd backend
 ./mvnw verify          # tests unitaires, d'intégration et vérification des modules
 ```
+
+Les tests d'intégration démarrent PostgreSQL avec Testcontainers : Docker doit tourner.
+
+> État actuel : seuls PostgreSQL (`docker compose up -d postgres`) et le module `ledger` sont en place.
+> L'API, le back-office et le simulateur de rail arrivent avec les étapes suivantes de la feuille de route.
 
 ### Exemple : soumettre un virement
 
@@ -151,18 +167,18 @@ curl -X POST http://localhost:8080/api/transfers \
 
 ## Scénarios de simulation
 
-| # | Scénario | Résultat attendu |
-| --- | --- | --- |
-| 1 | Virement courant (150 000 XOF) | Approbation automatique, SETTLED |
-| 2 | Validation N1 (2 000 000 XOF) | Approuvé par un checker, SETTLED |
-| 3 | Double validation (12 000 000 XOF) | N1 puis N2, SETTLED |
-| 4 | Auto-approbation | Refusée et journalisée |
-| 5 | Solde insuffisant | REJECTED, aucun hold |
-| 6 | Plafond journalier dépassé | REJECTED |
-| 7 | Alerte sanctions | Revue conformité, rejet |
-| 8 | Double soumission (même clé) | Un seul virement |
-| 9 | Timeout du rail | UNKNOWN, résolu par réconciliation |
-| 10 | Rejet au règlement | FAILED, hold libéré, extourne |
+| #   | Scénario                           | Résultat attendu                   |
+| --- | ---------------------------------- | ---------------------------------- |
+| 1   | Virement courant (150 000 XOF)     | Approbation automatique, SETTLED   |
+| 2   | Validation N1 (2 000 000 XOF)      | Approuvé par un checker, SETTLED   |
+| 3   | Double validation (12 000 000 XOF) | N1 puis N2, SETTLED                |
+| 4   | Auto-approbation                   | Refusée et journalisée             |
+| 5   | Solde insuffisant                  | REJECTED, aucun hold               |
+| 6   | Plafond journalier dépassé         | REJECTED                           |
+| 7   | Alerte sanctions                   | Revue conformité, rejet            |
+| 8   | Double soumission (même clé)       | Un seul virement                   |
+| 9   | Timeout du rail                    | UNKNOWN, résolu par réconciliation |
+| 10  | Rejet au règlement                 | FAILED, hold capturé puis extourné |
 
 Lancer le test de charge (10 000 virements) :
 
@@ -172,17 +188,17 @@ docker compose run --rm load-tests
 
 ## Indicateurs
 
-| Indicateur | Cible |
-| --- | --- |
-| Transitions interdites exécutées | 0 |
-| Virements approuvés par leur initiateur | 0 |
-| Doubles débits ou écarts non expliqués | 0 |
-| Taux de traitement automatique | ≥ 80 % |
-| Délai médian sans validation humaine | < 5 s |
+| Indicateur                              | Cible  |
+| --------------------------------------- | ------ |
+| Transitions interdites exécutées        | 0      |
+| Virements approuvés par leur initiateur | 0      |
+| Doubles débits ou écarts non expliqués  | 0      |
+| Taux de traitement automatique          | ≥ 80 % |
+| Délai médian sans validation humaine    | < 5 s  |
 
 ## Feuille de route
 
-- [ ] Socle : monolithe modulaire, module `ledger`
+- [x] Socle : monolithe modulaire, module `ledger`
 - [ ] Workflow : modules `transfer`, `screening`, `approval`, écrans React
 - [ ] Exécution : module `settlement`, simulateur de rail, réconciliation
 - [ ] Simulation : 10 scénarios, test de charge, collecte des indicateurs
