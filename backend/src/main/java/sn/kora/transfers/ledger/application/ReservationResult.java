@@ -2,7 +2,7 @@ package sn.kora.transfers.ledger.application;
 
 import java.util.UUID;
 
-import sn.kora.transfers.ledger.ReservationRefusal;
+import sn.kora.transfers.events.ReservationRefusal;
 
 public sealed interface ReservationResult {
 

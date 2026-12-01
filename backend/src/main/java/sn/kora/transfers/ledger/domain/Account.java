@@ -5,8 +5,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import sn.kora.transfers.events.ReservationRefusal;
 import sn.kora.transfers.ledger.AccountStatus;
-import sn.kora.transfers.ledger.ReservationRefusal;
 import sn.kora.transfers.shared.AccountNumber;
 import sn.kora.transfers.shared.Money;
 
