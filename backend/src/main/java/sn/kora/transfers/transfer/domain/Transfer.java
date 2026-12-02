@@ -150,6 +150,38 @@ public final class Transfer {
     reject(reason, now);
   }
 
+  public void paymentSent(Instant now) {
+    if (status == TransferStatus.APPROVED) {
+      moveTo(TransferStatus.PROCESSING, UserId.SYSTEM, null, now);
+    }
+  }
+
+  public void paymentSettled(boolean byReconciliation, Instant now) {
+    paymentSent(now);
+    if (awaitsRail()) {
+      moveTo(TransferStatus.SETTLED, UserId.SYSTEM, byReconciliation ? "RECONCILIATION" : null, now);
+    }
+  }
+
+  public void paymentFailed(String railReason, boolean byReconciliation, Instant now) {
+    paymentSent(now);
+    if (awaitsRail()) {
+      var reason = byReconciliation ? "RECONCILIATION: " + railReason : railReason;
+      moveTo(TransferStatus.FAILED, UserId.SYSTEM, reason, now);
+    }
+  }
+
+  public void paymentUnknown(String cause, Instant now) {
+    paymentSent(now);
+    if (status == TransferStatus.PROCESSING) {
+      moveTo(TransferStatus.UNKNOWN, UserId.SYSTEM, cause, now);
+    }
+  }
+
+  private boolean awaitsRail() {
+    return status == TransferStatus.PROCESSING || status == TransferStatus.UNKNOWN;
+  }
+
   private void approveIfComplete(Instant now) {
     approveIfComplete(now, UserId.SYSTEM);
   }

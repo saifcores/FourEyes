@@ -7,7 +7,8 @@ import org.springframework.security.core.GrantedAuthority;
 
 final class Access {
 
-  private static final Set<String> STAFF = Set.of("ROLE_CHECKER_N1", "ROLE_CHECKER_N2", "ROLE_COMPLIANCE");
+  private static final Set<String> STAFF =
+      Set.of("ROLE_CHECKER_N1", "ROLE_CHECKER_N2", "ROLE_COMPLIANCE", "ROLE_OPERATIONS");
 
   private Access() {
   }
