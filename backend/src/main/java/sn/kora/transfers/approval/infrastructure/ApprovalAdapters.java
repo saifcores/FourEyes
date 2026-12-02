@@ -105,3 +105,32 @@ class JdbcRefusedAttempts implements ApprovalPorts.RefusedAttempts {
         .update();
   }
 }
+
+@Repository
+class JdbcApprovalStats implements ApprovalPorts.ApprovalStats {
+
+  private final JdbcClient jdbc;
+
+  JdbcApprovalStats(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  @Override
+  public long pending() {
+    return count("SELECT count(*) FROM approval.approval_request WHERE status = 'PENDING'");
+  }
+
+  @Override
+  public long selfApprovals() {
+    return count("SELECT count(*) FROM approval.approval WHERE approver_id = maker_id");
+  }
+
+  @Override
+  public long refusedSelfApprovals() {
+    return count("SELECT count(*) FROM approval.refused_attempt WHERE reason = 'SELF_APPROVAL'");
+  }
+
+  private long count(String sql) {
+    return jdbc.sql(sql).query(Long.class).single();
+  }
+}

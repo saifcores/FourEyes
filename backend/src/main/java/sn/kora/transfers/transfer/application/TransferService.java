@@ -23,6 +23,7 @@ import sn.kora.transfers.shared.TransferId;
 import sn.kora.transfers.shared.UserId;
 import sn.kora.transfers.transfer.BeneficiaryView;
 import sn.kora.transfers.transfer.TransferApi;
+import sn.kora.transfers.transfer.TransferIndicators;
 import sn.kora.transfers.transfer.TransferStatus;
 import sn.kora.transfers.transfer.TransferView;
 import sn.kora.transfers.transfer.domain.Beneficiary;
@@ -117,6 +118,14 @@ public class TransferService implements TransferApi {
   @Transactional(readOnly = true)
   public List<TransitionRecord> history(TransferId id) {
     return transitionLog.findByTransfer(id);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public TransferIndicators indicators() {
+    return new TransferIndicators(
+        transfers.countAll(), transitionLog.countAutomatic(), transitionLog.countForbiddenAccepted(),
+        transitionLog.medianAutomaticSeconds(), transfers.countByStatus());
   }
 
   @Override

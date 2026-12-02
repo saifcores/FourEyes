@@ -50,6 +50,8 @@ public final class ScreeningPorts {
 
     List<ScreeningCase> findByStatus(CaseStatus status, int limit);
 
+    long countByStatus(CaseStatus status);
+
     void insert(ScreeningCase screeningCase);
 
     void update(ScreeningCase screeningCase);

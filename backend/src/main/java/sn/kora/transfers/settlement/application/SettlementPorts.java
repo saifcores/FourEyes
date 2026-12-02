@@ -29,6 +29,8 @@ public final class SettlementPorts {
     /** Montant total des ordres {@code SENT} ou {@code UNKNOWN}. */
     Money openTotal();
 
+    long countByStatus(OrderStatus status);
+
     void insert(PaymentOrder order);
 
     void update(PaymentOrder order);

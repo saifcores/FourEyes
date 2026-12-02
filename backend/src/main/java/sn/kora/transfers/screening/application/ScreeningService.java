@@ -147,6 +147,12 @@ public class ScreeningService implements ScreeningApi {
         .orElseGet(() -> ScreeningCase.passed(subject, transfer.amount(), now));
   }
 
+  @Override
+  @Transactional(readOnly = true)
+  public long casesInReview() {
+    return cases.countByStatus(CaseStatus.IN_REVIEW);
+  }
+
   private Optional<RejectionReason> blockingFailure(TransferSubmitted transfer) {
     if (transfer.beneficiaryDestination().equals(transfer.debtorAccount().value())) {
       return Optional.of(RejectionReason.INVALID_FORMAT);

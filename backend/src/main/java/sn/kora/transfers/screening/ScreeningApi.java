@@ -7,4 +7,7 @@ public interface ScreeningApi {
 
   /** Rattache un compte à son titulaire et à son niveau KYC (données de simulation). */
   void registerAccountProfile(AccountNumber account, UserId ownerId, KycLevel kycLevel);
+
+  /** Dossiers encore en revue conformité. */
+  long casesInReview();
 }

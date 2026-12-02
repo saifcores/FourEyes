@@ -11,7 +11,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import sn.kora.transfers.approval.ApprovalApi;
+import sn.kora.transfers.approval.ApprovalIndicators;
 import sn.kora.transfers.approval.application.ApprovalPorts.ApprovalRequests;
+import sn.kora.transfers.approval.application.ApprovalPorts.ApprovalStats;
 import sn.kora.transfers.approval.application.ApprovalPorts.RefusedAttempts;
 import sn.kora.transfers.approval.domain.ApprovalRefusedException;
 import sn.kora.transfers.approval.domain.ApprovalRequest;
@@ -26,20 +29,22 @@ import sn.kora.transfers.transfer.TransferStatus;
 
 @Service
 @Transactional
-public class ApprovalService {
+public class ApprovalService implements ApprovalApi {
 
   private final ApprovalRequests requests;
   private final RefusedAttempts refusedAttempts;
+  private final ApprovalStats stats;
   private final TransferApi transfers;
   private final ApprovalProperties properties;
   private final ApplicationEventPublisher events;
   private final Clock clock;
 
   public ApprovalService(
-      ApprovalRequests requests, RefusedAttempts refusedAttempts, TransferApi transfers,
+      ApprovalRequests requests, RefusedAttempts refusedAttempts, ApprovalStats stats, TransferApi transfers,
       ApprovalProperties properties, ApplicationEventPublisher events, Clock clock) {
     this.requests = requests;
     this.refusedAttempts = refusedAttempts;
+    this.stats = stats;
     this.transfers = transfers;
     this.properties = properties;
     this.events = events;
@@ -110,6 +115,12 @@ public class ApprovalService {
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public List<ApprovalRequest> inStatus(RequestStatus status, int limit) {
     return requests.findByStatus(status, limit);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public ApprovalIndicators indicators() {
+    return new ApprovalIndicators(stats.pending(), stats.selfApprovals(), stats.refusedSelfApprovals());
   }
 
   private ApprovalRequest decide(TransferId transferId, UserId approver, Consumer<ApprovalRequest> decision) {

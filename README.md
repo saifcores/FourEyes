@@ -17,6 +17,7 @@ Le projet montre comment empêcher qu'un virement sorte sans contrôle, sans dou
 - [Démarrage rapide](#démarrage-rapide)
 - [Scénarios de simulation](#scénarios-de-simulation)
 - [Indicateurs](#indicateurs)
+- [Restitution](#restitution)
 - [Feuille de route](#feuille-de-route)
 
 ---
@@ -108,7 +109,8 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 │       ├── screening/
 │       ├── approval/
 │       ├── ledger/
-│       └── settlement/
+│       ├── settlement/
+│       └── reporting/     # tableau de bord : agrégats lus module par module
 ├── frontend/              # back-office React (Vite, TanStack Query, Tailwind)
 │   └── src/
 │       ├── app/           # routage, client OpenAPI, auth Basic
@@ -270,33 +272,13 @@ de transit rapproché des ordres ouverts, montant réglé rapproché des statist
 
 ## Indicateurs
 
-| Indicateur                              | Cible  | Mesure (10 000 virements)  |
-| --------------------------------------- | ------ | -------------------------- |
-| Transitions interdites exécutées        | 0      | 0                          |
-| Virements approuvés par leur initiateur | 0      | 0 (21 tentatives refusées) |
-| Doubles débits ou écarts non expliqués  | 0      | 0                          |
-| Taux de traitement automatique          | ≥ 80 % | 84,9 %                     |
-| Délai médian sans validation humaine    | < 5 s  | 0,87 s (p95 1,56 s)        |
+Le run de 10 000 virements (`load-20261201-225025`, graine 42) atteint les cibles : 0 transition interdite, 0 auto-approbation, 0 écart de réconciliation, 84,9 % de traitement automatique, délai médian 0,87 s. Le [rapport de simulation](docs/rapport-simulation.md) détaille les contrôles d'intégrité, les volumes et les trois corrections (BCrypt à chaque requête Basic, index des publications Modulith, lecture de la file d'approbation).
 
-Mesures du run [`load-20261201-225025`](docs/load-tests/load-20261201-225025.md) (graine 42, 32 requêtes en parallèle, Docker sur un poste de
-développement) : 10 779 requêtes de création dont 779 renvois, soumission en 41 s, tous les virements
-en état final en 1 min 59 s. Le taux automatique compte les virements jamais passés par
-`PENDING_APPROVAL`, rejets automatiques compris. Les 564 rejets pour plafond journalier viennent des
-comptes KYC 1 visés exprès, mais aussi de comptes KYC 2 très sollicités par le tirage.
+## Restitution
 
-Ce que le test a révélé :
-
-- **BCrypt à chaque requête** : `InMemoryUserDetailsManager` ré-encodait les mots de passe `{noop}` en
-  BCrypt au premier login ; en HTTP Basic sans session, chaque appel payait alors un BCrypt, soit 92 %
-  du CPU de l'API. Médiane passée de 3,3 s à 1,5 s après correction.
-- **Publications Spring Modulith** : la fin d'un listener met à jour sa publication par contenu
-  d'événement, sans index ; la table grossissant à chaque événement, le coût devenait quadratique
-  (migration `V900`).
-- **Lecture incohérente de la file d'approbation** : une demande lue `PENDING` pouvait arriver avec la
-  décision qui venait de la clore, et annoncer un niveau N2 inexistant. Le domaine refusait bien la
-  décision (journalisée `NOT_PENDING`), mais la liste se lit désormais dans un instantané unique.
-- Une fois ces points corrigés, la limite est l'écriture du WAL de PostgreSQL : chaque étape du
-  workflow est une transaction durable, et le choix est de le rester.
+- [Rapport de simulation](docs/rapport-simulation.md) : indicateurs, contrôles d'intégrité, anomalies et corrections.
+- Tableau de bord du back-office (`GET /api/dashboard`) : volumes par état, file d'approbation, alertes, ordres `UNKNOWN` et indicateurs calculés dans chaque schéma.
+- Article : [français](docs/blog/workflow-virements.fr.md), [anglais](docs/blog/workflow-virements.en.md).
 
 ## Feuille de route
 
@@ -305,7 +287,7 @@ Ce que le test a révélé :
 - [x] Exécution : module `settlement`, simulateur de rail, réconciliation, scénarios 1 à 10 automatisés
 - [x] Back-office React : virements, file d'approbation, revue conformité, opérations
 - [x] Simulation : test de charge de 10 000 virements, collecte des indicateurs
-- [ ] Restitution : rapport, tableau de bord, article de blog
+- [x] Restitution : rapport, tableau de bord, article de blog
 
 ## Licence
 

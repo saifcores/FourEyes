@@ -45,6 +45,8 @@ interface PaymentOrderJpaRepository extends JpaRepository<PaymentOrderEntity, UU
                          sn.kora.transfers.settlement.domain.OrderStatus.UNKNOWN)
       """)
   long openTotal();
+
+  long countByStatus(OrderStatus status);
 }
 
 @Repository
@@ -82,6 +84,11 @@ class JpaPaymentOrders implements SettlementPorts.PaymentOrders {
   @Override
   public Money openTotal() {
     return Money.xof(orders.openTotal());
+  }
+
+  @Override
+  public long countByStatus(OrderStatus status) {
+    return orders.countByStatus(status);
   }
 
   @Override

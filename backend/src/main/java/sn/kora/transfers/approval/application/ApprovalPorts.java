@@ -33,4 +33,14 @@ public final class ApprovalPorts {
 
     void record(TransferId transferId, UserId actor, String reason, Instant at);
   }
+
+  /** Compteurs du schéma {@code approval}, sans jointure vers un autre module. */
+  public interface ApprovalStats {
+
+    long pending();
+
+    long selfApprovals();
+
+    long refusedSelfApprovals();
+  }
 }

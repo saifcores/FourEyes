@@ -1,6 +1,7 @@
 package sn.kora.transfers.transfer.application;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import sn.kora.transfers.shared.TransferId;
@@ -18,6 +19,10 @@ public interface TransferRepository {
   Optional<Transfer> findByIdempotencyKey(String idempotencyKey);
 
   List<Transfer> search(UserId makerId, TransferStatus status, int limit);
+
+  Map<TransferStatus, Long> countByStatus();
+
+  long countAll();
 
   void insert(Transfer transfer);
 

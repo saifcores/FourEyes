@@ -11,6 +11,9 @@ public interface TransferApi {
 
   Optional<TransferView> find(TransferId id);
 
+  /** Volumes et indicateurs de sûreté calculables sans sortir du schéma {@code transfer}. */
+  TransferIndicators indicators();
+
   /**
    * Enregistre un bénéficiaire. {@code registeredAt} permet à la simulation de créer des bénéficiaires
    * « connus », enregistrés avant le délai de carence.

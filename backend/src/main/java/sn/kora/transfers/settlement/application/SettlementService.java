@@ -15,6 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import sn.kora.transfers.events.TransferApproved;
 import sn.kora.transfers.ledger.LedgerApi;
+import sn.kora.transfers.settlement.SettlementApi;
+import sn.kora.transfers.settlement.SettlementSnapshot;
 import sn.kora.transfers.settlement.application.SettlementPorts.PaymentOrders;
 import sn.kora.transfers.settlement.application.SettlementPorts.PaymentRail;
 import sn.kora.transfers.settlement.domain.OrderStatus;
@@ -27,7 +29,7 @@ import sn.kora.transfers.shared.TransferId;
  * au rail : l'ordre {@code SENT} est validé avant l'appel, le résultat est enregistré après.
  */
 @Service
-public class SettlementService {
+public class SettlementService implements SettlementApi {
 
   private static final Logger log = LoggerFactory.getLogger(SettlementService.class);
   private static final int RECONCILIATION_BATCH = 500;
@@ -101,6 +103,12 @@ public class SettlementService {
 
   public List<PaymentOrder> inStatus(OrderStatus status, int limit) {
     return transaction.execute(tx -> orders.findByStatus(status, limit));
+  }
+
+  @Override
+  public SettlementSnapshot snapshot() {
+    return transaction.execute(status -> new SettlementSnapshot(
+        orders.countByStatus(OrderStatus.UNKNOWN), ledger.transitBalance(), orders.openTotal()));
   }
 
   private Optional<PaymentOrder> registerSent(TransferApproved approved) {

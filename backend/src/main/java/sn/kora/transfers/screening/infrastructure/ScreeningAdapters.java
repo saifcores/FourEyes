@@ -36,6 +36,8 @@ interface ScreeningCaseJpaRepository extends JpaRepository<ScreeningCaseEntity, 
   Optional<ScreeningCaseEntity> lock(UUID transferId);
 
   List<ScreeningCaseEntity> findByStatusOrderByCreatedAtAsc(CaseStatus status, Limit limit);
+
+  long countByStatus(CaseStatus status);
 }
 
 @Repository
@@ -91,6 +93,11 @@ class JpaScreeningCases implements ScreeningPorts.ScreeningCases {
   public List<ScreeningCase> findByStatus(CaseStatus status, int limit) {
     return cases.findByStatusOrderByCreatedAtAsc(status, Limit.of(limit)).stream()
         .map(ScreeningCaseEntity::toDomain).toList();
+  }
+
+  @Override
+  public long countByStatus(CaseStatus status) {
+    return cases.countByStatus(status);
   }
 
   @Override
