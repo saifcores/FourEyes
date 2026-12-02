@@ -109,11 +109,11 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 │       ├── approval/
 │       ├── ledger/
 │       └── settlement/
-├── frontend/
+├── frontend/              # back-office React (Vite, TanStack Query, Tailwind)
 │   └── src/
-│       ├── app/           # routage, client API (OpenAPI), auth
-│       ├── features/      # transfers, approvals, compliance, dashboard
-│       └── shared/        # composants UI, formatage XOF
+│       ├── app/           # routage, client OpenAPI, auth Basic
+│       ├── features/      # transfers, approvals, compliance, operations, dashboard
+│       └── shared/        # formatage XOF, badges, ProblemDetail
 ├── rail-simulator/        # simulateur du rail de paiement
 ├── load-tests/            # générateur de trafic, validateurs simulés, audit et rapport
 ├── docs/                  # étude de cas, schémas, ADR
@@ -138,27 +138,35 @@ docker compose up -d --build
 
 | Service            | URL                                       |
 | ------------------ | ----------------------------------------- |
+| Back-office        | http://localhost:5173                     |
 | API                | http://localhost:8080                     |
+| OpenAPI            | http://localhost:8080/v3/api-docs         |
 | Simulateur de rail | http://localhost:8090 (`/payments/stats`) |
 
-> État actuel : le workflow complet tourne, de la création au règlement (`SETTLED`, `FAILED`, `UNKNOWN`
-> puis réconciliation). Le back-office React et la documentation OpenAPI arrivent avec les étapes suivantes.
+Le back-office React (Vite, TanStack Query) s'authentifie en HTTP Basic comme l'API. Les écrans suivent
+les rôles : makers (virements, bénéficiaires), checkers (file N1/N2), conformité, opérations
+(réconciliation). Le client TypeScript est généré depuis `/v3/api-docs` (`npm run api:types` dans
+`frontend/`).
 
 ### Lancer les tests
 
 ```bash
 cd backend && ./mvnw verify          # unitaires, scénarios 1 à 10 de bout en bout, modules, ArchUnit
 cd rail-simulator && ./mvnw verify   # contrat et règles du simulateur
+cd frontend && npm test              # Vitest
+cd frontend && npm run e2e           # Playwright (API déjà démarrée sur :8080)
 ```
 
 Les tests d'intégration démarrent PostgreSQL avec Testcontainers : Docker doit tourner. Le rail y est
 simulé en mémoire, avec le même contrat que `rail-simulator`.
 
-### Lancer l'API hors Docker
+### Lancer l'API et le front hors Docker
 
 ```bash
 docker compose up -d postgres rail-simulator
 cd backend && ./mvnw spring-boot:run
+# autre terminal, Node 22+ (voir frontend/.nvmrc) :
+cd frontend && npm install && npm run dev
 ```
 
 ### Simulateur de rail
@@ -295,7 +303,7 @@ Ce que le test a révélé :
 - [x] Socle : monolithe modulaire, module `ledger`
 - [x] Workflow : modules `transfer`, `screening`, `approval`, API REST
 - [x] Exécution : module `settlement`, simulateur de rail, réconciliation, scénarios 1 à 10 automatisés
-- [ ] Back-office React : virements, file d'approbation, revue conformité
+- [x] Back-office React : virements, file d'approbation, revue conformité, opérations
 - [x] Simulation : test de charge de 10 000 virements, collecte des indicateurs
 - [ ] Restitution : rapport, tableau de bord, article de blog
 
