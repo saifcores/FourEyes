@@ -91,6 +91,41 @@ class TransferTests {
     assertThat(transfer.rejectionReason()).isEqualTo(RejectionReason.DAILY_LIMIT_EXCEEDED);
   }
 
+  @Test
+  void railOutcomeArrivingBeforeTheSendEventStillPassesThroughProcessing() {
+    var transfer = approved();
+
+    transfer.paymentSettled(false, NOW);
+    transfer.paymentSent(NOW);
+
+    assertThat(transfer.status()).isEqualTo(TransferStatus.SETTLED);
+    assertThat(transfer.pullTransitions()).extracting(TransitionRecord::to)
+        .containsExactly(TransferStatus.PROCESSING, TransferStatus.SETTLED);
+  }
+
+  @Test
+  void unknownOutcomeIsResolvedByReconciliation() {
+    var transfer = approved();
+    transfer.paymentSent(NOW);
+
+    transfer.paymentUnknown("RAIL_TIMEOUT", NOW);
+    transfer.paymentFailed("NOT_RECEIVED_BY_RAIL", true, NOW);
+    transfer.paymentSettled(true, NOW);
+
+    assertThat(transfer.status()).isEqualTo(TransferStatus.FAILED);
+    assertThat(transfer.pullTransitions()).extracting(TransitionRecord::reason)
+        .containsExactly(null, "RAIL_TIMEOUT", "RECONCILIATION: NOT_RECEIVED_BY_RAIL");
+  }
+
+  private static Transfer approved() {
+    var transfer = submitted();
+    transfer.fundsReserved(NOW);
+    transfer.approvalGranted(UserId.SYSTEM, NOW);
+    transfer.pullEvents();
+    transfer.pullTransitions();
+    return transfer;
+  }
+
   private static Transfer submitted() {
     var transfer = draft();
     transfer.submit(MAKER, NOW);
