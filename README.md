@@ -5,6 +5,8 @@ Le projet montre comment empêcher qu'un virement sorte sans contrôle, sans dou
 
 > Projet de démonstration. Tous les noms, comptes, seuils et listes de sanctions sont fictifs.
 
+<img width="2062" height="1790" alt="Screenshot 2026-12-02 at 14 26 42" src="https://github.com/user-attachments/assets/0101ea7c-95dc-41f6-bc17-513580b4ad8c" />
+
 ---
 
 ## Sommaire
