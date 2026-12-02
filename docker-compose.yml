@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: kora
       POSTGRES_PASSWORD: kora
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -14,6 +14,48 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  rail-simulator:
+    build: ./rail-simulator
+    environment:
+      RAIL_LATENCY: 150ms
+      RAIL_SLOW_DELAY: 45s
+      RAIL_REJECT_RATE: "0.03"
+      RAIL_SLOW_RATE: "0.01"
+      RAIL_LOSS_RATE: "0.002"
+    ports:
+      - "8090:8090"
+
+  api:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rail-simulator:
+        condition: service_started
+    environment:
+      DB_HOST: postgres
+      RAIL_BASE_URL: http://rail-simulator:8090
+      KORA_DEMO_DATA: "true"
+      KORA_SIMULATION_API: "true"
+    ports:
+      - "8080:8080"
+
+  load-tests:
+    build: ./load-tests
+    profiles: ["load"]
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      API_URL: http://api:8080
+      RAIL_URL: http://rail-simulator:8090
+      DB_URL: jdbc:postgresql://postgres:5432/kora
+      TRANSFERS: ${TRANSFERS:-10000}
+      CONCURRENCY: ${CONCURRENCY:-32}
+      SEED: ${SEED:-42}
+    volumes:
+      - ./load-tests/reports:/app/reports
 
 volumes:
   postgres-data:

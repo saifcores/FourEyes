@@ -8,6 +8,9 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kora}
     username: ${DB_USER:kora}
     password: ${DB_PASSWORD:kora}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:40}
+      connection-timeout: 60000
   jpa:
     open-in-view: false
     hibernate:
@@ -42,8 +45,18 @@ kora:
     fresh-beneficiary-amount-xof: ${kora.approval.auto-threshold-xof}
     sanctions-match-threshold: 0.92
     business-zone: Africa/Dakar
+  settlement:
+    rail-base-url: ${RAIL_BASE_URL:http://localhost:8090}
+    rail-timeout: 30s
+    reconciliation-grace-period: 60s
+    reconciliation-interval: 30s
   demo-data:
     enabled: ${KORA_DEMO_DATA:true}
+  simulation:
+    api-enabled: ${KORA_SIMULATION_API:false}
+  events:
+    resubmit-after: 2m
+    resubmit-interval: 1m
   users:
     - username: aissatou
       password: '{noop}kora'
@@ -65,3 +78,7 @@ kora:
       password: '{noop}kora'
       display-name: Ibrahima Ba
       roles: [COMPLIANCE]
+    - username: mamadou
+      password: '{noop}kora'
+      display-name: Mamadou Diallo
+      roles: [OPERATIONS]
