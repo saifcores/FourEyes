@@ -149,8 +149,8 @@ public class LedgerService implements LedgerApi {
   }
 
   /**
-   * Restitue les fonds d'un virement rejeté par le rail. Si le hold n'a jamais été capturé, il est
-   * simplement libéré : aucun débit n'a eu lieu.
+   * Restitue au client les fonds d'un virement rejeté par le rail. L'ordre a été envoyé, donc le hold
+   * est capturé d'abord s'il ne l'est pas encore : les événements du rail peuvent précéder l'envoi.
    */
   public void reverse(TransferId transferId) {
     if (journals.exists(transferId, JournalType.REVERSAL)) {
@@ -159,16 +159,17 @@ public class LedgerService implements LedgerApi {
     if (journals.exists(transferId, JournalType.SETTLEMENT)) {
       throw new LedgerRuleViolation("Virement %s déjà réglé : extourne impossible".formatted(transferId));
     }
+    capture(transferId);
     var hold = requireHold(transferId);
-    switch (hold.status()) {
-      case ACTIVE -> release(transferId);
-      case RELEASED -> { }
-      case CAPTURED -> {
-        var transit = internal(InternalAccounts.TRANSIT);
-        journals.append(JournalEntry.move(
-            JournalType.REVERSAL, transferId, transit.id(), hold.accountId(), hold.amount(), now()));
-      }
-    }
+    var transit = internal(InternalAccounts.TRANSIT);
+    journals.append(JournalEntry.move(
+        JournalType.REVERSAL, transferId, transit.id(), hold.accountId(), hold.amount(), now()));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Money transitBalance() {
+    return accounts.bookBalance(internal(InternalAccounts.TRANSIT).id());
   }
 
   private ReservationResult refuse(TransferId transferId, AccountNumber number, Money amount, ReservationRefusal reason) {

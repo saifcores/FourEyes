@@ -16,4 +16,7 @@ public interface LedgerApi {
 
   /** Ouvre un compte client crédité de son solde d'ouverture (données de simulation). */
   AccountSnapshot openCustomerAccount(AccountNumber number, Money openingBalance);
+
+  /** Fonds débités des clients et pas encore réglés ni extournés : contrôle de réconciliation. */
+  Money transitBalance();
 }
