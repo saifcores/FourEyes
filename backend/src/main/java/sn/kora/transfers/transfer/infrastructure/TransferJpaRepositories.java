@@ -32,7 +32,7 @@ interface TransferJpaRepository extends JpaRepository<TransferEntity, UUID> {
 
 interface TransitionLogJpaRepository extends JpaRepository<TransitionLogEntity, UUID> {
 
-  List<TransitionLogEntity> findByTransferIdOrderByAtAsc(UUID transferId);
+  List<TransitionLogEntity> findByTransferIdOrderBySeqAsc(UUID transferId);
 }
 
 interface BeneficiaryJpaRepository extends JpaRepository<BeneficiaryEntity, String> {

@@ -47,6 +47,9 @@ class TransitionLogEntity {
   @Column(nullable = false)
   private Instant at;
 
+  @Column(insertable = false, updatable = false)
+  private Long seq;
+
   protected TransitionLogEntity() {
   }
 

@@ -80,7 +80,7 @@ class JpaTransitionLogRepository implements TransitionLogRepository {
 
   @Override
   public List<TransitionRecord> findByTransfer(TransferId transferId) {
-    return log.findByTransferIdOrderByAtAsc(transferId.value()).stream().map(TransitionLogEntity::toDomain).toList();
+    return log.findByTransferIdOrderBySeqAsc(transferId.value()).stream().map(TransitionLogEntity::toDomain).toList();
   }
 }
 
