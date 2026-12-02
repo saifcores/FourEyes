@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: rail-simulator
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8090}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+rail:
+  latency: ${RAIL_LATENCY:150ms}
+  slow-delay: ${RAIL_SLOW_DELAY:45s}
+  reject-rate: ${RAIL_REJECT_RATE:0.03}
+  slow-rate: ${RAIL_SLOW_RATE:0.01}
+  loss-rate: ${RAIL_LOSS_RATE:0.002}
+  seed: ${RAIL_SEED:}
