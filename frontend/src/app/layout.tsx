@@ -11,7 +11,7 @@ type NavItem = {
 };
 
 const NAV: NavItem[] = [
-  { to: "/", label: "Tableau de bord" },
+  { to: "/dashboard", label: "Tableau de bord" },
   { to: "/transfers", label: "Mes virements", roles: ["MAKER"] },
   { to: "/transfers/new", label: "Nouveau virement", roles: ["MAKER"] },
   { to: "/beneficiaries", label: "Bénéficiaires", roles: ["MAKER"] },
@@ -40,7 +40,7 @@ export function AppLayout() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === "/" || item.to === "/transfers"}
+              end={item.to === "/dashboard" || item.to === "/transfers"}
               className={({ isActive }) =>
                 `block rounded-lg px-3 py-2 text-sm ${
                   isActive

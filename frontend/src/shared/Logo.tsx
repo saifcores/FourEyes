@@ -47,8 +47,10 @@ export function Logo({ className = "" }: { className?: string }) {
     <div className={`flex items-center gap-3 ${className}`}>
       <LogoMark labelled={false} />
       <div>
-        <h1 className="text-lg font-semibold leading-tight">Kora</h1>
-        <p className="mt-0.5 text-xs uppercase tracking-[0.2em] text-kora-100">
+        <h1 className="whitespace-nowrap text-lg font-semibold leading-tight">
+          Kora
+        </h1>
+        <p className="mt-0.5 whitespace-nowrap text-xs uppercase tracking-[0.2em] text-kora-100">
           Quatre yeux
         </p>
       </div>

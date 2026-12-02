@@ -1,51 +1,55 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter } from "react-router";
 
-import { RequireAuth, RequireRole } from '@/app/auth';
-import { AppLayout } from '@/app/layout';
-import { ApprovalsPage } from '@/features/approvals/ApprovalsPage';
-import { LoginPage } from '@/features/auth/LoginPage';
-import { CompliancePage } from '@/features/compliance/CompliancePage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { OperationsPage } from '@/features/operations/OperationsPage';
-import { BeneficiariesPage } from '@/features/transfers/BeneficiariesPage';
-import { NewTransferPage } from '@/features/transfers/NewTransferPage';
-import { TransferDetailPage } from '@/features/transfers/TransferDetailPage';
-import { TransferListPage } from '@/features/transfers/TransferListPage';
+import { RequireAuth, RequireRole } from "@/app/auth";
+import { AppLayout } from "@/app/layout";
+import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { LaunchPage } from "@/features/launch/LaunchPage";
+import { CompliancePage } from "@/features/compliance/CompliancePage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { OperationsPage } from "@/features/operations/OperationsPage";
+import { BeneficiariesPage } from "@/features/transfers/BeneficiariesPage";
+import { NewTransferPage } from "@/features/transfers/NewTransferPage";
+import { TransferDetailPage } from "@/features/transfers/TransferDetailPage";
+import { TransferListPage } from "@/features/transfers/TransferListPage";
 
 export const router = createBrowserRouter([
   {
-    path: '/login',
+    path: "/",
+    element: <LaunchPage />,
+  },
+  {
+    path: "/login",
     element: <LoginPage />,
   },
   {
-    path: '/',
     element: (
       <RequireAuth>
         <AppLayout />
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <DashboardPage /> },
+      { path: "/dashboard", element: <DashboardPage /> },
       {
-        path: 'transfers',
+        path: "/transfers",
         element: (
-          <RequireRole roles={['MAKER']}>
+          <RequireRole roles={["MAKER"]}>
             <TransferListPage />
           </RequireRole>
         ),
       },
       {
-        path: 'transfers/new',
+        path: "/transfers/new",
         element: (
-          <RequireRole roles={['MAKER']}>
+          <RequireRole roles={["MAKER"]}>
             <NewTransferPage />
           </RequireRole>
         ),
       },
       {
-        path: 'transfers/all',
+        path: "/transfers/all",
         element: (
-          <RequireRole roles={['OPERATIONS']}>
+          <RequireRole roles={["OPERATIONS"]}>
             <TransferListPage
               title="Tous les virements"
               subtitle="Vue opérations sur l'ensemble des virements visibles."
@@ -55,37 +59,37 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'transfers/:id',
+        path: "/transfers/:id",
         element: <TransferDetailPage />,
       },
       {
-        path: 'beneficiaries',
+        path: "/beneficiaries",
         element: (
-          <RequireRole roles={['MAKER']}>
+          <RequireRole roles={["MAKER"]}>
             <BeneficiariesPage />
           </RequireRole>
         ),
       },
       {
-        path: 'approvals',
+        path: "/approvals",
         element: (
-          <RequireRole roles={['CHECKER_N1', 'CHECKER_N2']}>
+          <RequireRole roles={["CHECKER_N1", "CHECKER_N2"]}>
             <ApprovalsPage />
           </RequireRole>
         ),
       },
       {
-        path: 'compliance',
+        path: "/compliance",
         element: (
-          <RequireRole roles={['COMPLIANCE']}>
+          <RequireRole roles={["COMPLIANCE"]}>
             <CompliancePage />
           </RequireRole>
         ),
       },
       {
-        path: 'operations',
+        path: "/operations",
         element: (
-          <RequireRole roles={['OPERATIONS']}>
+          <RequireRole roles={["OPERATIONS"]}>
             <OperationsPage />
           </RequireRole>
         ),

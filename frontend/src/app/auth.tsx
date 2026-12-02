@@ -115,7 +115,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return <p className="p-8 text-slate-600">Chargement de la session…</p>;
   }
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/" replace state={{ from: location.pathname }} />;
   }
   return children;
 }
@@ -132,7 +132,7 @@ export function RequireRole({
     return <p className="p-8 text-slate-600">Chargement de la session…</p>;
   }
   if (!hasAnyRole(...roles)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
   return children;
 }
