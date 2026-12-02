@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/compliance/cases": {
         parameters: {
             query?: never;
@@ -410,6 +426,41 @@ export interface components {
             username: string;
             displayName: string;
             roles: string[];
+        };
+        DashboardResponse: {
+            volumesByStatus: components["schemas"]["VolumeResponse"][];
+            /** Format: int64 */
+            transfers: number;
+            /** Format: int64 */
+            automaticTransfers: number;
+            /** Format: double */
+            automaticRate: number;
+            /** Format: double */
+            medianAutomaticSeconds: number | null;
+            /** Format: int64 */
+            forbiddenTransitions: number;
+            /** Format: int64 */
+            pendingApprovals: number;
+            /** Format: int64 */
+            selfApprovals: number;
+            /** Format: int64 */
+            refusedSelfApprovals: number;
+            /** Format: int64 */
+            openAlerts: number;
+            /** Format: int64 */
+            unknownOrders: number;
+            /** Format: int64 */
+            transitBalanceXof: number;
+            /** Format: int64 */
+            openOrdersTotalXof: number;
+            /** Format: int64 */
+            transitDifferenceXof: number;
+        };
+        VolumeResponse: {
+            /** @enum {string} */
+            status: "DRAFT" | "SUBMITTED" | "PENDING_APPROVAL" | "APPROVED" | "PROCESSING" | "SETTLED" | "FAILED" | "UNKNOWN" | "REJECTED" | "CANCELLED";
+            /** Format: int64 */
+            count: number;
         };
         AccountResponse: {
             number: string;
@@ -781,6 +832,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DashboardResponse"];
                 };
             };
         };

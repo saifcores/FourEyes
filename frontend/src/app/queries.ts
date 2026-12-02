@@ -10,6 +10,15 @@ export type Case = components['schemas']['CaseResponse'];
 export type Order = components['schemas']['OrderResponse'];
 export type Account = components['schemas']['AccountResponse'];
 export type Beneficiary = components['schemas']['BeneficiaryResponse'];
+export type Dashboard = components['schemas']['DashboardResponse'];
+
+export function useDashboard() {
+  return useQuery({
+    queryKey: ['dashboard'],
+    queryFn: async () => throwIfError(await api.GET('/api/dashboard')),
+    refetchInterval: 5_000,
+  });
+}
 
 export function useTransfers(limit = 200) {
   return useQuery({
