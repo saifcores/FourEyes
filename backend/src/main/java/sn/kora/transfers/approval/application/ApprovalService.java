@@ -8,6 +8,7 @@ import java.util.function.Consumer;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import sn.kora.transfers.approval.application.ApprovalPorts.ApprovalRequests;
@@ -45,7 +46,10 @@ public class ApprovalService {
     this.clock = clock;
   }
 
-  /** Ouvre la demande à la fin des contrôles ; publie l'approbation automatique ou la demande de validation. */
+  /**
+   * Ouvre la demande à la fin des contrôles ; publie l'approbation automatique ou
+   * la demande de validation.
+   */
   public void open(ScreeningCompleted screening) {
     if (requests.find(screening.transferId()).isPresent()) {
       return;
@@ -60,7 +64,8 @@ public class ApprovalService {
   }
 
   /**
-   * Une décision refusée ne modifie pas la demande avant de lever l'exception : la transaction est validée
+   * Une décision refusée ne modifie pas la demande avant de lever l'exception :
+   * la transaction est validée
    * pour conserver la trace de la tentative.
    */
   @Transactional(noRollbackFor = ApprovalRefusedException.class)
@@ -80,7 +85,10 @@ public class ApprovalService {
     });
   }
 
-  /** Expire les demandes dont le délai est dépassé ; renvoie le nombre de demandes expirées. */
+  /**
+   * Expire les demandes dont le délai est dépassé ; renvoie le nombre de demandes
+   * expirées.
+   */
   public int expireOverdue() {
     var now = now();
     var expired = 0;
@@ -95,7 +103,11 @@ public class ApprovalService {
     return expired;
   }
 
-  @Transactional(readOnly = true)
+  // Les décisions sont chargées par une seconde requête : sans instantané unique,
+  // une demande lue PENDING
+  // pourrait arriver avec la décision qui vient de la clore, et annoncer un
+  // niveau suivant qui n'existe pas.
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public List<ApprovalRequest> inStatus(RequestStatus status, int limit) {
     return requests.findByStatus(status, limit);
   }
