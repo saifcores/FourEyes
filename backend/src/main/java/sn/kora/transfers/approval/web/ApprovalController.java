@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -35,7 +36,8 @@ class ApprovalController {
   record DecisionRequest(@Size(max = 500) String comment) {
   }
 
-  record DecisionResponse(String approverId, ApprovalLevel level, Decision.Verdict verdict, String comment, Instant at) {
+  record DecisionResponse(
+      String approverId, ApprovalLevel level, Decision.Verdict verdict, @Nullable String comment, Instant at) {
 
     static DecisionResponse of(Decision decision) {
       return new DecisionResponse(
@@ -45,7 +47,7 @@ class ApprovalController {
   }
 
   record ApprovalResponse(
-      String transferId, String makerId, long amountXof, ApprovalLevel requiredLevel, ApprovalLevel nextLevel,
+      String transferId, String makerId, long amountXof, ApprovalLevel requiredLevel, @Nullable ApprovalLevel nextLevel,
       RequestStatus status, Instant createdAt, Instant expiresAt, List<DecisionResponse> decisions) {
 
     static ApprovalResponse of(ApprovalRequest request) {

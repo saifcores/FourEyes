@@ -120,6 +120,17 @@ public class ScreeningService implements ScreeningApi {
     return cases.find(transferId);
   }
 
+  /** Comptes d'un client avec leurs soldes et l'usage du plafond du jour, pour la saisie d'un virement. */
+  @Transactional(readOnly = true)
+  public List<AccountOverview> accountsOf(UserId owner, int limit) {
+    var today = businessDate(now());
+    return profiles.findByOwner(owner, limit).stream()
+        .flatMap(profile -> ledger.findAccount(profile.account()).stream().map(account -> new AccountOverview(
+            profile, account, properties.dailyLimitFor(profile.kycLevel()),
+            dailyUsage.consumed(profile.account(), today))))
+        .toList();
+  }
+
   private ScreeningCase decide(TransferSubmitted transfer, ScreeningCase.Subject subject, Instant now) {
     var blocking = blockingFailure(transfer);
     if (blocking.isPresent()) {

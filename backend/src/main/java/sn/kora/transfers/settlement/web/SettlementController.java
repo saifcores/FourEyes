@@ -3,6 +3,7 @@ package sn.kora.transfers.settlement.web;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -27,7 +28,8 @@ class SettlementController {
 
   record OrderResponse(
       String orderId, String transferId, long amountXof, PaymentChannel channel, OrderStatus status,
-      String failureReason, boolean resolvedByReconciliation, Instant sentAt, Instant resolvedAt) {
+      @Nullable String failureReason, boolean resolvedByReconciliation, Instant sentAt,
+      @Nullable Instant resolvedAt) {
 
     static OrderResponse of(PaymentOrder order) {
       return new OrderResponse(

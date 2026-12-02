@@ -22,8 +22,11 @@ import sn.kora.transfers.screening.domain.ScreeningCase;
 import sn.kora.transfers.shared.AccountNumber;
 import sn.kora.transfers.shared.Money;
 import sn.kora.transfers.shared.TransferId;
+import sn.kora.transfers.shared.UserId;
 
 interface AccountProfileJpaRepository extends JpaRepository<AccountProfileEntity, String> {
+
+  List<AccountProfileEntity> findByOwnerIdOrderByAccountNumberAsc(String ownerId, Limit limit);
 }
 
 interface ScreeningCaseJpaRepository extends JpaRepository<ScreeningCaseEntity, UUID> {
@@ -47,6 +50,12 @@ class JpaAccountProfiles implements ScreeningPorts.AccountProfiles {
   @Override
   public Optional<AccountProfile> find(AccountNumber account) {
     return profiles.findById(account.value()).map(AccountProfileEntity::toDomain);
+  }
+
+  @Override
+  public List<AccountProfile> findByOwner(UserId owner, int limit) {
+    return profiles.findByOwnerIdOrderByAccountNumberAsc(owner.value(), Limit.of(limit)).stream()
+        .map(AccountProfileEntity::toDomain).toList();
   }
 
   @Override
@@ -148,5 +157,17 @@ class JdbcDailyUsage implements ScreeningPorts.DailyUsage {
         .param("date", businessDate)
         .param("amount", amount.amountXof())
         .update();
+  }
+
+  @Override
+  public Money consumed(AccountNumber account, LocalDate businessDate) {
+    return Money.xof(jdbc.sql("""
+        SELECT coalesce(sum(consumed_xof), 0) FROM screening.daily_usage
+        WHERE account_number = :account AND business_date = :date
+        """)
+        .param("account", account.value())
+        .param("date", businessDate)
+        .query(Long.class)
+        .single());
   }
 }

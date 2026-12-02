@@ -10,6 +10,7 @@ import sn.kora.transfers.screening.domain.ScreeningCase;
 import sn.kora.transfers.shared.AccountNumber;
 import sn.kora.transfers.shared.Money;
 import sn.kora.transfers.shared.TransferId;
+import sn.kora.transfers.shared.UserId;
 
 public final class ScreeningPorts {
 
@@ -19,6 +20,8 @@ public final class ScreeningPorts {
   public interface AccountProfiles {
 
     Optional<AccountProfile> find(AccountNumber account);
+
+    List<AccountProfile> findByOwner(UserId owner, int limit);
 
     void upsert(AccountProfile profile);
   }
@@ -35,6 +38,8 @@ public final class ScreeningPorts {
     boolean tryConsume(AccountNumber account, LocalDate businessDate, Money amount, Money limit);
 
     void restore(AccountNumber account, LocalDate businessDate, Money amount);
+
+    Money consumed(AccountNumber account, LocalDate businessDate);
   }
 
   public interface ScreeningCases {

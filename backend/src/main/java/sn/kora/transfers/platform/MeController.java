@@ -28,7 +28,8 @@ class MeController {
         .orElse(authentication.getName());
     var roles = authentication.getAuthorities().stream()
         .map(GrantedAuthority::getAuthority)
-        .map(authority -> authority.replaceFirst("^ROLE_", ""))
+        .filter(authority -> authority.startsWith("ROLE_"))
+        .map(authority -> authority.substring("ROLE_".length()))
         .sorted()
         .toList();
     return new Me(authentication.getName(), displayName, roles);

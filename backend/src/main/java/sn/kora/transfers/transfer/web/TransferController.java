@@ -3,6 +3,7 @@ package sn.kora.transfers.transfer.web;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.annotation.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -49,7 +50,7 @@ class TransferController {
 
   record TransferResponse(
       String id, String makerId, String debtorAccount, String beneficiaryId, String beneficiaryName,
-      long amountXof, PaymentChannel channel, TransferStatus status, String rejectionReason,
+      long amountXof, PaymentChannel channel, TransferStatus status, @Nullable String rejectionReason,
       Instant createdAt, Instant updatedAt) {
 
     static TransferResponse of(TransferView view) {
@@ -62,7 +63,8 @@ class TransferController {
   }
 
   record TransitionResponse(
-      TransferStatus from, TransferStatus to, String actor, String reason, boolean accepted, Instant at) {
+      @Nullable TransferStatus from, TransferStatus to, String actor, @Nullable String reason, boolean accepted,
+      Instant at) {
 
     static TransitionResponse of(TransitionRecord record) {
       return new TransitionResponse(

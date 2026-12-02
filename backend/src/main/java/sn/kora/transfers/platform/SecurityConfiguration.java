@@ -32,9 +32,9 @@ class SecurityConfiguration {
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .httpBasic(Customizer.withDefaults())
         .authorizeHttpRequests(requests -> requests
-            .requestMatchers("/actuator/health/**").permitAll()
+            .requestMatchers("/actuator/health/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/transfers/**", "/api/beneficiaries/**").hasRole("MAKER")
-            .requestMatchers("/api/beneficiaries/**").hasRole("MAKER")
+            .requestMatchers("/api/beneficiaries/**", "/api/accounts/**").hasRole("MAKER")
             .requestMatchers(HttpMethod.GET, "/api/approvals/**").hasAnyRole(STAFF)
             .requestMatchers("/api/compliance/**").hasRole("COMPLIANCE")
             .requestMatchers("/api/settlement/**", "/api/simulation/**").hasRole("OPERATIONS")

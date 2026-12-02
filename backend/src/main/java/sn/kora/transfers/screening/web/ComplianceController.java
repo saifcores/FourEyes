@@ -3,6 +3,7 @@ package sn.kora.transfers.screening.web;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.annotation.Nullable;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -33,8 +34,8 @@ class ComplianceController {
 
   record CaseResponse(
       String transferId, String makerId, String debtorAccount, long amountXof, String beneficiaryName,
-      CaseStatus status, String alertDetails, String rejectionReason, String reviewerId, String reviewComment,
-      Instant createdAt, Instant decidedAt) {
+      CaseStatus status, @Nullable String alertDetails, @Nullable String rejectionReason,
+      @Nullable String reviewerId, @Nullable String reviewComment, Instant createdAt, @Nullable Instant decidedAt) {
 
     static CaseResponse of(ScreeningCase screeningCase) {
       return new CaseResponse(
