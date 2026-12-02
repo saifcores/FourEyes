@@ -32,6 +32,9 @@ Comptes internes (numéros fictifs) :
 | Compensation mobile money | `SN-KORA-900012` | canal `MOBILE_MONEY` |
 
 Le scénario 10 devient : « FAILED, hold capturé puis extourné, solde client restauré ».
+L'extourne capture d'abord le hold s'il ne l'est pas encore, car le rejet du rail peut être traité avant
+l'événement d'envoi. Un virement rejeté par le rail a donc toujours une écriture `CAPTURE` et une `REVERSAL`.
+Le plafond journalier consommé est aussi restitué.
 
 ## Garanties en base
 

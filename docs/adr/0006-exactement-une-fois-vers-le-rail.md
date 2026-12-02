@@ -29,8 +29,36 @@ ce qui contredit le scénario 9 (« aucun renvoi automatique ») et peut créer 
 5. La réconciliation interroge le rail pour chaque ordre `UNKNOWN` et publie `PaymentSettled` ou `PaymentFailed`.
    Elle tourne en fin de journée, et périodiquement pendant la simulation.
 
-**Appels longs.** Les écouteurs sont asynchrones (`@ApplicationModuleListener`), sur un pool de threads
-dimensionné pour le test de charge, afin qu'un rail lent ne bloque pas le reste du workflow.
+**Appels longs.** Les écouteurs sont asynchrones et tournent sur des threads virtuels, afin qu'un rail lent
+ne bloque pas le reste du workflow. L'écouteur d'envoi n'utilise pas `@ApplicationModuleListener`, qui
+ouvrirait une transaction pendant tout l'appel au rail. Il utilise `@Async` avec `@TransactionalEventListener`
+et deux transactions courtes : l'une enregistre l'ordre `SENT`, l'autre enregistre la réponse.
+
+**Réconciliation.**
+
+- Elle n'interroge que les ordres `SENT` ou `UNKNOWN` envoyés depuis plus de
+  `kora.settlement.reconciliation-grace-period` (60 s, soit le double du timeout). Une requête encore en vol
+  ne doit pas être prise pour un ordre jamais reçu.
+- Selon la réponse du rail :
+
+  | Réponse du rail | Résultat |
+  | --- | --- |
+  | réglé | `PaymentSettled` |
+  | rejeté | `PaymentFailed` avec le motif du rail |
+  | ordre inconnu (404) | `PaymentFailed(NOT_RECEIVED_BY_RAIL)` : les fonds sont extournés |
+  | en cours, ou pas de réponse | l'ordre reste `UNKNOWN` jusqu'à la passe suivante |
+
+- Le module `transfer` accepte les événements du rail dans n'importe quel ordre. Si `PaymentSettled` arrive
+  avant `PaymentOrderSent`, les transitions `APPROVED → PROCESSING → SETTLED` sont appliquées et
+  journalisées ensemble.
+- Le contrôle de fin de passe compare le solde du compte de transit au total des ordres ouverts
+  (`POST /api/settlement/reconciliation`).
+
+**Contrat du rail.**
+
+- `POST /payments` est idempotent par `orderId`. La réponse est `SETTLED`, `REJECTED` ou `PENDING`.
+- `GET /payments/{orderId}` renvoie le statut de l'ordre, ou 404 si le rail ne l'a jamais reçu.
+- Une réponse 4xx est un rejet définitif. Une réponse 5xx, un timeout ou une erreur réseau donnent `UNKNOWN`.
 
 ## Conséquences
 

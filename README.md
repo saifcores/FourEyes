@@ -103,7 +103,7 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 │       ├── shared/        # Money (XOF), identifiants, DomainEvent
 │       ├── events/        # contrat : événements échangés entre modules
 │       ├── platform/      # sécurité, erreurs HTTP
-│       ├── simulation/    # données de démonstration
+│       ├── simulation/    # données de démonstration, API de population pour le test de charge
 │       ├── transfer/      # domain/ application/ infrastructure/ web/
 │       ├── screening/
 │       ├── approval/
@@ -115,7 +115,7 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 │       ├── features/      # transfers, approvals, compliance, dashboard
 │       └── shared/        # composants UI, formatage XOF
 ├── rail-simulator/        # simulateur du rail de paiement
-├── load-tests/            # générateur de scénarios et validateurs simulés
+├── load-tests/            # générateur de trafic, validateurs simulés, audit et rapport
 ├── docs/                  # étude de cas, schémas, ADR
 └── docker-compose.yml
 ```
@@ -132,46 +132,59 @@ Seuls les acteurs (clients, validateurs) et le rail de paiement sont simulés, e
 ```bash
 git clone <url-du-depot>
 cd simulation-validation-virements
-docker compose up -d
+docker compose up -d --build
+# si le port 5432 est déjà pris : POSTGRES_PORT=55432 docker compose up -d --build
 ```
 
-| Service               | URL                                   |
-| --------------------- | ------------------------------------- |
-| API                   | http://localhost:8080                 |
-| Documentation OpenAPI | http://localhost:8080/swagger-ui.html |
-| Back-office           | http://localhost:5173                 |
-| Simulateur de rail    | http://localhost:8090                 |
+| Service            | URL                                       |
+| ------------------ | ----------------------------------------- |
+| API                | http://localhost:8080                     |
+| Simulateur de rail | http://localhost:8090 (`/payments/stats`) |
+
+> État actuel : le workflow complet tourne, de la création au règlement (`SETTLED`, `FAILED`, `UNKNOWN`
+> puis réconciliation). Le back-office React et la documentation OpenAPI arrivent avec les étapes suivantes.
 
 ### Lancer les tests
 
 ```bash
-cd backend
-./mvnw verify          # tests unitaires, d'intégration et vérification des modules
+cd backend && ./mvnw verify          # unitaires, scénarios 1 à 10 de bout en bout, modules, ArchUnit
+cd rail-simulator && ./mvnw verify   # contrat et règles du simulateur
 ```
 
-Les tests d'intégration démarrent PostgreSQL avec Testcontainers : Docker doit tourner.
+Les tests d'intégration démarrent PostgreSQL avec Testcontainers : Docker doit tourner. Le rail y est
+simulé en mémoire, avec le même contrat que `rail-simulator`.
 
-> État actuel : l'API du workflow (création, contrôles, approbation, conformité) tourne, jusqu'à l'état
-> `APPROVED` avec les fonds réservés. Le règlement (`settlement`), le simulateur de rail et le back-office
-> arrivent avec les étapes suivantes de la feuille de route.
-
-Lancer l'API en local :
+### Lancer l'API hors Docker
 
 ```bash
-docker compose up -d postgres
+docker compose up -d postgres rail-simulator
 cd backend && ./mvnw spring-boot:run
 ```
+
+### Simulateur de rail
+
+Le simulateur déduplique les ordres par `orderId` et ne règle jamais deux fois le même ordre. Par défaut,
+3 % des ordres sont rejetés, 1 % répondent après le timeout et 0,2 % sont perdus (variables `RAIL_*` dans
+`docker-compose.yml`, `RAIL_SEED` pour rejouer un tirage). Certaines destinations de bénéficiaire
+déclenchent un comportement déterministe :
+
+| La destination contient | Comportement du rail                         | Résultat côté banque                                      |
+| ----------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| `CLOSED`                | rejet `ACCOUNT_CLOSED`                       | `FAILED`, fonds extournés (scénario 10)                   |
+| `SLOW`                  | réglé, mais réponse après le timeout de 30 s | `UNKNOWN`, puis `SETTLED` par réconciliation (scénario 9) |
+| `LOST`                  | ordre jamais enregistré                      | `UNKNOWN`, puis `FAILED` (`NOT_RECEIVED_BY_RAIL`)         |
 
 Au premier démarrage, des comptes et bénéficiaires fictifs sont créés (désactivable avec
 `KORA_DEMO_DATA=false`). Tous les utilisateurs ont le mot de passe `kora` :
 
-| Utilisateur | Rôle                     | Usage                                       |
-| ----------- | ------------------------ | ------------------------------------------- |
-| `aissatou`  | `MAKER`                  | cliente, comptes `SN-KORA-000123` et `000124` |
-| `kofi`      | `MAKER`                  | client, compte `SN-KORA-000200`             |
-| `moussa`    | `CHECKER_N1`             | validation de niveau 1                      |
-| `fatou`     | `CHECKER_N1`, `CHECKER_N2` | validation de niveau 1 ou 2               |
-| `ibrahima`  | `COMPLIANCE`             | revue des alertes sanctions et fraude       |
+| Utilisateur | Rôle                       | Usage                                         |
+| ----------- | -------------------------- | --------------------------------------------- |
+| `aissatou`  | `MAKER`                    | cliente, comptes `SN-KORA-000123` et `000124` |
+| `kofi`      | `MAKER`                    | client, compte `SN-KORA-000200`               |
+| `moussa`    | `CHECKER_N1`               | validation de niveau 1                        |
+| `fatou`     | `CHECKER_N1`, `CHECKER_N2` | validation de niveau 1 ou 2                   |
+| `ibrahima`  | `COMPLIANCE`               | revue des alertes sanctions et fraude         |
+| `mamadou`   | `OPERATIONS`               | ordres de paiement, réconciliation            |
 
 ### Exemple : soumettre un virement
 
@@ -192,15 +205,17 @@ curl -u aissatou:kora -X POST http://localhost:8080/api/transfers \
 
 Principaux points d'entrée :
 
-| Méthode et chemin                                   | Qui                 |
-| --------------------------------------------------- | ------------------- |
-| `POST /api/transfers` (`submit: false` = brouillon) | maker               |
-| `POST /api/transfers/{id}/submit`, `/cancel`        | maker du virement   |
-| `GET /api/transfers/{id}` (avec la piste d'audit)   | maker ou personnel  |
-| `GET /api/approvals?status=PENDING`                 | checkers, conformité |
-| `POST /api/approvals/{transferId}/approve`, `/reject` | checkers          |
-| `GET /api/compliance/cases?status=IN_REVIEW`        | conformité          |
-| `POST /api/compliance/cases/{transferId}/clear`, `/reject` | conformité   |
+| Méthode et chemin                                                          | Qui                  |
+| -------------------------------------------------------------------------- | -------------------- |
+| `POST /api/transfers` (`submit: false` = brouillon)                        | maker                |
+| `POST /api/transfers/{id}/submit`, `/cancel`                               | maker du virement    |
+| `GET /api/transfers/{id}` (avec la piste d'audit)                          | maker ou personnel   |
+| `GET /api/approvals?status=PENDING`                                        | checkers, conformité |
+| `POST /api/approvals/{transferId}/approve`, `/reject`                      | checkers             |
+| `GET /api/compliance/cases?status=IN_REVIEW`                               | conformité           |
+| `POST /api/compliance/cases/{transferId}/clear`, `/reject`                 | conformité           |
+| `GET /api/settlement/orders?status=UNKNOWN`, `/orders/{transferId}`        | opérations           |
+| `POST /api/settlement/reconciliation` (aussi automatique, toutes les 30 s) | opérations           |
 
 Les refus métier sont renvoyés au format `ProblemDetail` (RFC 9457) avec un champ `code` stable,
 par exemple `SELF_APPROVAL` (403) ou `ILLEGAL_TRANSITION` (409).
@@ -220,29 +235,68 @@ par exemple `SELF_APPROVAL` (403) ou `ILLEGAL_TRANSITION` (409).
 | 9   | Timeout du rail                    | UNKNOWN, résolu par réconciliation |
 | 10  | Rejet au règlement                 | FAILED, hold capturé puis extourné |
 
-Lancer le test de charge (10 000 virements) :
+Les 10 scénarios sont automatisés dans `WorkflowScenarioTests` et `SettlementScenarioTests`.
+
+### Test de charge
+
+Le projet `load-tests/` crée sa population (400 comptes, bénéficiaires connus et homonymes de la liste
+de sanctions) via l'API de simulation, envoie le trafic avec 7 % de renvois sous la même clé
+d'idempotence, fait tourner des validateurs simulés (checkers N1 et N2, analyste conformité, makers qui
+tentent de valider leurs propres virements), attend que chaque virement atteigne un état final, puis
+audite la base. Le rapport Markdown est écrit dans `load-tests/reports/`, et le code de sortie vaut 1 si
+une cible n'est pas atteinte.
 
 ```bash
-docker compose run --rm load-tests
+docker compose up -d --build
+docker compose --profile load run --rm load-tests
+# variables : TRANSFERS (10000), CONCURRENCY (32), SEED (42)
 ```
+
+L'API de simulation (`/api/simulation/**`, rôle `OPERATIONS`) n'est active qu'avec
+`KORA_SIMULATION_API=true`, ce que fait `docker-compose.yml`.
+
+Les indicateurs sont recalculés depuis la base, sans faire confiance aux compteurs du générateur :
+transitions comparées à la table autorisée, chaîne de transitions de chaque virement, écritures et holds
+du ledger attendus pour chaque état final, solde de chaque compte rapproché des virements réglés, compte
+de transit rapproché des ordres ouverts, montant réglé rapproché des statistiques du rail.
 
 ## Indicateurs
 
-| Indicateur                              | Cible  |
-| --------------------------------------- | ------ |
-| Transitions interdites exécutées        | 0      |
-| Virements approuvés par leur initiateur | 0      |
-| Doubles débits ou écarts non expliqués  | 0      |
-| Taux de traitement automatique          | ≥ 80 % |
-| Délai médian sans validation humaine    | < 5 s  |
+| Indicateur                              | Cible  | Mesure (10 000 virements)  |
+| --------------------------------------- | ------ | -------------------------- |
+| Transitions interdites exécutées        | 0      | 0                          |
+| Virements approuvés par leur initiateur | 0      | 0 (21 tentatives refusées) |
+| Doubles débits ou écarts non expliqués  | 0      | 0                          |
+| Taux de traitement automatique          | ≥ 80 % | 84,9 %                     |
+| Délai médian sans validation humaine    | < 5 s  | 0,87 s (p95 1,56 s)        |
+
+Mesures du run [`load-20261201-225025`](docs/load-tests/load-20261201-225025.md) (graine 42, 32 requêtes en parallèle, Docker sur un poste de
+développement) : 10 779 requêtes de création dont 779 renvois, soumission en 41 s, tous les virements
+en état final en 1 min 59 s. Le taux automatique compte les virements jamais passés par
+`PENDING_APPROVAL`, rejets automatiques compris. Les 564 rejets pour plafond journalier viennent des
+comptes KYC 1 visés exprès, mais aussi de comptes KYC 2 très sollicités par le tirage.
+
+Ce que le test a révélé :
+
+- **BCrypt à chaque requête** : `InMemoryUserDetailsManager` ré-encodait les mots de passe `{noop}` en
+  BCrypt au premier login ; en HTTP Basic sans session, chaque appel payait alors un BCrypt, soit 92 %
+  du CPU de l'API. Médiane passée de 3,3 s à 1,5 s après correction.
+- **Publications Spring Modulith** : la fin d'un listener met à jour sa publication par contenu
+  d'événement, sans index ; la table grossissant à chaque événement, le coût devenait quadratique
+  (migration `V900`).
+- **Lecture incohérente de la file d'approbation** : une demande lue `PENDING` pouvait arriver avec la
+  décision qui venait de la clore, et annoncer un niveau N2 inexistant. Le domaine refusait bien la
+  décision (journalisée `NOT_PENDING`), mais la liste se lit désormais dans un instantané unique.
+- Une fois ces points corrigés, la limite est l'écriture du WAL de PostgreSQL : chaque étape du
+  workflow est une transaction durable, et le choix est de le rester.
 
 ## Feuille de route
 
 - [x] Socle : monolithe modulaire, module `ledger`
-- [x] Workflow : modules `transfer`, `screening`, `approval`, API REST, scénarios 1 à 8 testés jusqu'à `APPROVED`
+- [x] Workflow : modules `transfer`, `screening`, `approval`, API REST
+- [x] Exécution : module `settlement`, simulateur de rail, réconciliation, scénarios 1 à 10 automatisés
 - [ ] Back-office React : virements, file d'approbation, revue conformité
-- [ ] Exécution : module `settlement`, simulateur de rail, réconciliation
-- [ ] Simulation : 10 scénarios, test de charge, collecte des indicateurs
+- [x] Simulation : test de charge de 10 000 virements, collecte des indicateurs
 - [ ] Restitution : rapport, tableau de bord, article de blog
 
 ## Licence

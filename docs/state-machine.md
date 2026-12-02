@@ -74,3 +74,9 @@ TransferRejected | TransferCancelled ──► ledger : libération du hold ; ap
 
 Le module `transfer` fait la jointure : il ne passe en `APPROVED` qu'après avoir reçu **à la fois**
 la réservation des fonds et l'approbation finale, quel que soit l'ordre d'arrivée des deux événements.
+
+Les événements du rail sont eux aussi acceptés dans n'importe quel ordre : si le résultat
+(`PaymentSettled`, `PaymentFailed`, `PaymentUnknown`) arrive avant `PaymentOrderSent`, le passage par
+`PROCESSING` est appliqué et journalisé dans la même réaction. Dans ce cas, plusieurs transitions partagent
+le même horodatage ; la piste d'audit est donc triée par ordre d'insertion (`transition_log.seq`).
+Une transition déclenchée par la réconciliation porte le motif `RECONCILIATION`.
