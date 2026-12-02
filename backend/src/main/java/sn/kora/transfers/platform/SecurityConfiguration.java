@@ -23,7 +23,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 class SecurityConfiguration {
 
-  static final String[] STAFF = {"CHECKER_N1", "CHECKER_N2", "COMPLIANCE"};
+  static final String[] STAFF = {"CHECKER_N1", "CHECKER_N2", "COMPLIANCE", "OPERATIONS"};
 
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -37,6 +37,7 @@ class SecurityConfiguration {
             .requestMatchers("/api/beneficiaries/**").hasRole("MAKER")
             .requestMatchers(HttpMethod.GET, "/api/approvals/**").hasAnyRole(STAFF)
             .requestMatchers("/api/compliance/**").hasRole("COMPLIANCE")
+            .requestMatchers("/api/settlement/**", "/api/simulation/**").hasRole("OPERATIONS")
             .requestMatchers("/api/**").authenticated()
             .anyRequest().denyAll());
     return http.build();
@@ -55,6 +56,8 @@ class SecurityConfiguration {
             .roles(user.roles().toArray(String[]::new))
             .build())
         .toList();
-    return new InMemoryUserDetailsManager(users);
+    // Exposer le seul chargement : en tant que UserDetailsPasswordService, le manager ré-encoderait les mots
+    // de passe en BCrypt au premier login, et chaque requête Basic (sans session) paierait un BCrypt.
+    return new InMemoryUserDetailsManager(users)::loadUserByUsername;
   }
 }
